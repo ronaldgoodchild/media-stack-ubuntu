@@ -309,13 +309,20 @@ Object.values(apps).flat().forEach(([icon, name, , , service]) => {
 // environment, update this constant.
 const PORTAINER_ENDPOINT_ID = 3;
 
+// Everything in stats.json (release names above all) comes from outside this
+// page, so it must go through esc() before it is put into innerHTML.
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 function renderGrid(id, list) {
   const el = document.getElementById(id);
   el.innerHTML = list.map(([icon, name, desc, port, service]) => {
     const info = serviceStatus[service];
     const status = info ? info.status : 'down';
     const statLine = info && info.stat
-      ? `<div class="card-stat">${info.stat}</div>`
+      ? `<div class="card-stat">${esc(info.stat)}</div>`
       : `<div class="card-desc">${desc}</div>`;
     const inner = `
       <div class="icon">${icon}</div>
@@ -323,8 +330,8 @@ function renderGrid(id, list) {
         <div class="card-name">${name}</div>
         ${statLine}
       </div>
-      <div class="status-dot ${status}" title="${status}"></div>`;
-    const dataAttr = info && info.id ? ` data-container-id="${info.id}"` : '';
+      <div class="status-dot ${esc(status)}" title="${esc(status)}"></div>`;
+    const dataAttr = info && info.id ? ` data-container-id="${esc(info.id)}"` : '';
     return port
       ? `<a class="card" href="http://${host}:${port}" target="_blank" rel="noopener"${dataAttr}>${inner}</a>`
       : `<div class="card"${dataAttr}>${inner}</div>`;
@@ -351,10 +358,11 @@ function gaugeClass(pcent) {
 }
 
 function statCard(label, used, total, pcent) {
+  used = Number(used) || 0; total = Number(total) || 0; pcent = Number(pcent) || 0;
   return `
     <div class="stat-card">
       <div class="stat-top">
-        <span class="stat-label">${label}</span>
+        <span class="stat-label">${esc(label)}</span>
         <span class="stat-nums">${humanSize(used)} / ${humanSize(total)}</span>
       </div>
       <div class="gauge-track"><div class="gauge-fill ${gaugeClass(pcent)}" style="width:${pcent}%"></div></div>
@@ -393,11 +401,11 @@ function renderTailscale(ts) {
   card.style.display = '';
   if (ts.connected) {
     card.innerHTML = `<p>✅ This server is connected to Tailscale — reachable remotely without opening any ports.</p>`;
-  } else if (ts.loginUrl) {
+  } else if (/^https:\/\//i.test(ts.loginUrl || '')) {
     card.innerHTML = `
       <p><b>Not connected yet.</b> Open this link in your own browser and sign in with
       your own Tailscale account (free) to connect this server for remote access:</p>
-      <p><a href="${ts.loginUrl}" target="_blank" rel="noopener">${ts.loginUrl}</a></p>
+      <p><a href="${esc(ts.loginUrl)}" target="_blank" rel="noopener">${esc(ts.loginUrl)}</a></p>
       <p>Once connected, whoever's helping you can reach this server for support without
       being given access to your whole home network — see
       <a href="https://tailscale.com/kb/1084/sharing" target="_blank" rel="noopener">Tailscale's device-sharing feature</a>.</p>`;
@@ -418,8 +426,8 @@ function renderNtfy(topic) {
     <p>This server sends a push notification (with sound) whenever an app goes
     down or comes back up. Install the <a href="https://ntfy.sh" target="_blank" rel="noopener">ntfy app</a>
     (iOS/Android/desktop) and subscribe to this topic:</p>
-    <p><code>${topic}</code></p>
-    <p>Or just open <a href="https://ntfy.sh/${topic}" target="_blank" rel="noopener">ntfy.sh/${topic}</a>
+    <p><code>${esc(topic)}</code></p>
+    <p>Or just open <a href="https://ntfy.sh/${encodeURIComponent(topic)}" target="_blank" rel="noopener">ntfy.sh/${esc(topic)}</a>
     in a browser to watch alerts live. Anyone who knows this exact topic name can
     also see these alerts — treat it like a password, don't share it publicly.</p>`;
 }
@@ -447,10 +455,10 @@ function renderActivity(activity) {
     const meta = appMeta[item.app] || { icon: item.icon, name: item.app };
     return `
       <div class="activity-row">
-        <div class="activity-icon">${item.icon}</div>
+        <div class="activity-icon">${esc(item.icon)}</div>
         <div class="activity-main">
-          <div class="activity-title">${item.title}</div>
-          <div class="activity-meta"><span class="app-name">${meta.name}</span> &middot; ${item.event}</div>
+          <div class="activity-title">${esc(item.title)}</div>
+          <div class="activity-meta"><span class="app-name">${esc(meta.name)}</span> &middot; ${esc(item.event)}</div>
         </div>
         <div class="activity-time">${timeAgo(item.date)}</div>
       </div>`;
